@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cukiernia – Zamówienia</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --cream: #fdf6ec;
+    --warm: #f5e6cc;
+    --brown: #5c3d2e;
+    --caramel: #b5651d;
+    --blush: #e8c9a0;
+    --dark: #2e1a0e;
+    --green: #4a7c59;
+    --red: #c0392b;
+    --border: #d4b896;
+    --shadow: rgba(92,61,46,0.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--cream);
+    color: var(--dark);
+    min-height: 100vh;
+  }
+
+  /* AUTH SCREEN */
+  #auth-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 20px;
+  }
+  .auth-card {
+    background: #fff;
+    max-width: 400px;
+    width: 100%;
+    padding: 32px;
+    border-radius: 16px;
+    box-shadow: 0 4px 24px var(--shadow);
+    border: 1px solid var(--border);
+    text-align: center;
+  }
+  .auth-card h2 {
+    font-family: 'Playfair Display', serif;
+    margin-bottom: 20px;
+    color: var(--brown);
+  }
+
+  /* MAIN APP (Hidden by default) */
+  #app-container { display: none; }
+
+  /* HEADER */
+  header {
+    background: var(--brown);
+    color: var(--cream);
+    padding: 18px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 2px 12px var(--shadow);
+  }
+  header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.7rem;
+    letter-spacing: 1px;
+  }
+  header p { font-size: 0.82rem; opacity: 0.75; margin-top: 2px; }
+  .nav-tabs {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .nav-tab {
+    padding: 8px 20px;
+    border-radius: 8px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.88rem;
+    font-weight: 600;
+    transition: all 0.2s;
+    background: transparent;
+    color: var(--blush);
+  }
+  .nav-tab.active, .nav-tab:hover {
+    background: var(--caramel);
+    color: #fff;
+    border-color: var(--caramel);
+  }
+  .btn-logout {
+    background: transparent;
+    border: 1px solid var(--blush);
+    color: var(--blush);
+    padding: 6px 14px;
+    font-size: 0.8rem;
+  }
+  .btn-logout:hover {
+    background: var(--red);
+    color: #fff;
+    border-color: var(--red);
+  }
+
+  /* PAGES */
+  .page { display: none; padding: 28px 32px; max-width: 1200px; margin: 0 auto; }
+  .page.active { display: block; }
+
+  /* === STRONA 1 – FORMULARZ === */
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+    align-items: start;
+  }
+  .card {
+    background: #fff;
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 2px 16px var(--shadow);
+    border: 1px solid var(--border);
+  }
+  .card h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.2rem;
+    color: var(--brown);
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  label {
+    display: block;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--brown);
+    margin-bottom: 4px;
+    margin-top: 12px;
+  }
+  label:first-child { margin-top: 0; }
+  input[type=text], input[type=password], input[type=email], input[type=number], input[type=date], select, textarea {
+    width: 100%;
+    padding: 10px 13px;
+    border: 1.5px solid var(--border);
+    border-radius: 9px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.92rem;
+    background: var(--cream);
+    color: var(--dark);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--caramel); background: #fff; }
+  textarea { resize: vertical; min-height: 72px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
+    padding: 12px 14px;
+    background: var(--warm);
+    border-radius: 10px;
+  }
+  .toggle-row label { margin: 0; font-size: 0.9rem; color: var(--brown); cursor: pointer; }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--caramel); cursor: pointer; }
+
+  .order-extra { margin-top: 14px; animation: fadeIn 0.25s; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:none; } }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 11px 24px;
+    border-radius: 10px;
+    border: none;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 600;
+    font-size: 0.9rem;
+    transition: all 0.18s;
+  }
+  .btn-primary {
+    background: var(--caramel);
+    color: #fff;
+    width: 100%;
+    justify-content: center;
+    margin-top: 18px;
+    font-size: 1rem;
+    padding: 13px;
+  }
+  .btn-primary:hover { background: var(--brown); transform: translateY(-1px); }
+  .btn-danger { background: #fce8e6; color: var(--red); padding: 6px 12px; font-size: 0.8rem; border-radius: 7px; }
+  .btn-danger:hover { background: var(--red); color: #fff; }
+
+  /* PODGLĄD DZIENNY */
+  .daily-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .daily-date {
+    font-family: 'Playfair Display', serif;
+    font-size: 1rem;
+    color: var(--caramel);
+  }
+  .badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: var(--warm);
+    color: var(--caramel);
+    border: 1px solid var(--blush);
+  }
+  .badge.warszowice { background: #e8f4ea; color: #4a7c59; border-color: #b7d9c0; }
+  .badge.połomia    { background: #eef0fb; color: #3a4db5; border-color: #b4bcee; }
+  .badge.brzeźce    { background: #fef0e6; color: #b5651d; border-color: #eac89a; }
+
+  .item-list { list-style: none; display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow-y: auto; }
+  .item-list::-webkit-scrollbar { width: 5px; }
+  .item-list::-webkit-scrollbar-thumb { background: var(--blush); border-radius: 10px; }
+  .item-entry {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 10px 13px;
+    background: var(--cream);
+    border-radius: 10px;
+    border-left: 4px solid var(--blush);
+    font-size: 0.88rem;
+    gap: 8px;
+  }
+  .item-entry.zamówienie { border-left-color: var(--caramel); }
+  .item-name { font-weight: 600; color: var(--dark); }
+  .item-sub { font-size: 0.76rem; color: #888; margin-top: 2px; }
+  .empty-state {
+    text-align: center;
+    padding: 30px 10px;
+    color: #bbb;
+    font-style: italic;
+    font-size: 0.88rem;
+  }
+
+  /* === STRONA 2 – WIDOK CUKIERNIKA === */
+  .baker-top {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .baker-top input[type=date] { max-width: 200px; }
+  .filter-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .filter-btn {
+    padding: 7px 16px;
+    border-radius: 20px;
+    border: 1.5px solid var(--border);
+    background: #fff;
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--brown);
+    transition: all 0.15s;
+  }
+  .filter-btn.active, .filter-btn:hover {
+    border-color: var(--caramel);
+    background: var(--caramel);
+    color: #fff;
+  }
+
+  .baker-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
+  }
+  .baker-card {
+    background: #fff;
+    border-radius: 14px;
+    padding: 18px;
+    border: 1.5px solid var(--border);
+    box-shadow: 0 2px 10px var(--shadow);
+    position: relative;
+  }
+  .baker-card .kat {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--caramel);
+    margin-bottom: 4px;
+  }
+  .baker-card .name {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--dark);
+  }
+  .baker-card .qty {
+    font-size: 0.85rem;
+    margin-top: 6px;
+    color: #555;
+  }
+  .baker-card .sklep-tag {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 0.76rem;
+    font-weight: 600;
+  }
+  .baker-card .order-flag {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    background: var(--caramel);
+    color: #fff;
+    font-size: 0.72rem;
+    padding: 3px 9px;
+    border-radius: 8px;
+    font-weight: 700;
+  }
+  .baker-card .extra-note {
+    margin-top: 10px;
+    padding: 8px 10px;
+    background: #fff8f0;
+    border-radius: 8px;
+    border-left: 3px solid var(--caramel);
+    font-size: 0.8rem;
+    color: #666;
+    font-style: italic;
+  }
+  .baker-card .customer-name {
+    margin-top: 6px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--brown);
+  }
+  .del-btn { margin-top: 12px; width: 100%; }
+
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .stat-box {
+    background: #fff;
+    border-radius: 12px;
+    padding: 14px 18px;
+    border: 1px solid var(--border);
+    text-align: center;
+  }
+  .stat-box .num {
+    font-family: 'Playfair Display', serif;
+    font-size: 2rem;
+    color: var(--caramel);
+    line-height: 1;
+  }
+  .stat-box .lbl { font-size: 0.78rem; color: #888; margin-top: 4px; }
+
+  @media (max-width: 700px) {
+    .form-grid { grid-template-columns: 1fr; }
+    .page { padding: 16px; }
+    header { flex-direction: column; gap: 10px; }
+    .stats-row { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div id="auth-container">
+  <div class="auth-card">
+    <h2>🎂 Cukiernia Panel</h2>
+    <p style="font-size:0.85rem; color:#666; margin-bottom:20px;">Zaloguj się, aby uzyskać dostęp</p>
+    
+    <label style="text-align:left;">E-mail</label>
+    <input type="email" id="auth-email" placeholder="przyklad@cukiernia.pl">
+    
+    <label style="text-align:left;">Hasło</label>
+    <input type="password" id="auth-password" placeholder="••••••••">
+    
+    <button class="btn btn-primary" onclick="handleLogin()">Zaloguj się</button>
+    <p id="auth-error" style="color:var(--red); font-size:0.85rem; margin-top:12px; display:none;"></p>
+  </div>
+</div>
+
+<div id="app-container">
+  <header>
+    <div>
+      <h1>🎂 Cukiernia</h1>
+      <p>Warszowice · Połomia · Brzeźce</p>
+    </div>
+    <div class="nav-tabs">
+      <button class="nav-tab active" onclick="showPage('order')">📋 Zamówienie</button>
+      <button class="nav-tab" onclick="showPage('baker')">👨‍🍳 Widok cukiernika</button>
+      <button class="btn nav-tab btn-logout" onclick="handleLogout()">Wyloguj</button>
+    </div>
+  </header>
+
+  <div class="page active" id="page-order">
+    <div class="form-grid">
+      <div class="card">
+        <h2>🍰 Dodaj wyrób</h2>
+        <label>Nazwa ciasta / wyrobu *</label>
+        <input type="text" id="f-name" placeholder="np. Sernik wiedeński...">
+
+        <div class="row3">
+          <div>
+            <label>Kategoria *</label>
+            <select id="f-kat">
+              <option value="">— wybierz —</option>
+              <option>Ciasto</option>
+              <option>Pączek</option>
+              <option>Tort</option>
+              <option>Drożdżowe</option>
+              <option>Ciastko</option>
+              <option>Babka</option>
+              <option>Inne</option>
+            </select>
+          </div>
+          <div>
+            <label>Ilość</label>
+            <input type="number" id="f-qty" placeholder="szt." min="1">
+          </div>
+          <div>
+            <label>Waga (kg)</label>
+            <input type="number" id="f-waga" placeholder="np. 1.5" step="0.1" min="0">
+          </div>
+        </div>
+
+        <label>Sklep *</label>
+        <select id="f-sklep">
+          <option value="">— wybierz sklep —</option>
+          <option>Warszowice</option>
+          <option>Połomia</option>
+          <option>Brzeźce</option>
+        </select>
+
+        <label>Data *</label>
+        <input type="date" id="f-date">
+
+        <div class="toggle-row">
+          <input type="checkbox" id="f-order" onchange="toggleOrder()">
+          <label for="f-order">📦 Na zamówienie</label>
+        </div>
+
+        <div class="order-extra" id="order-extra" style="display:none">
+          <label>Imię i nazwisko klienta</label>
+          <input type="text" id="f-customer" placeholder="np. Jan Kowalski">
+        </div>
+
+        <div class="toggle-row" style="margin-top:10px">
+          <input type="checkbox" id="f-extra-toggle" onchange="toggleExtra()">
+          <label for="f-extra-toggle">📝 Dodaj opis / uwagi (opcjonalnie)</label>
+        </div>
+
+        <div class="order-extra" id="extra-note-wrap" style="display:none">
+          <label>Opis / uwagi do wyrobu</label>
+          <textarea id="f-extra" placeholder="np. Tort z napisem..."></textarea>
+        </div>
+
+        <button class="btn btn-primary" onclick="addItem()">➕ Dodaj do bazy danych</button>
+      </div>
+
+      <div class="card">
+        <div class="daily-header">
+          <h2 style="margin:0">📅 Dzisiaj na liście</h2>
+          <span class="daily-date" id="today-label"></span>
+        </div>
+        <div style="margin-bottom:12px">
+          <label style="margin-top:0">Pokaż dzień:</label>
+          <input type="date" id="preview-date" onchange="renderPreview()" style="max-width:200px">
+        </div>
+        <ul class="item-list" id="preview-list">
+          <li class="empty-state">Ładowanie danych...</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="page-baker">
+    <div class="baker-top">
+      <div style="flex:1; min-width:200px">
+        <label style="font-size:0.82rem;font-weight:700;color:var(--brown);display:block;margin-bottom:4px">📅 Wybierz dzień</label>
+        <input type="date" id="viewDate" onchange="renderBaker()">
+      </div>
+      <div class="filter-row" id="filter-row">
+        <button class="filter-btn active" data-sklep="" onclick="setFilter(this,'')">Wszystkie</button>
+        <button class="filter-btn" data-sklep="Warszowice" onclick="setFilter(this,'Warszowice')">Warszowice</button>
+        <button class="filter-btn" data-sklep="Połomia" onclick="setFilter(this,'Połomia')">Połomia</button>
+        <button class="filter-btn" data-sklep="Brzeźce" onclick="setFilter(this,'Brzeźce')">Brzeźce</button>
+      </div>
+    </div>
+
+    <div class="stats-row" id="stats-row">
+      <div class="stat-box"><div class="num" id="s-total">0</div><div class="lbl">Wszystkich wpisów</div></div>
+      <div class="stat-box"><div class="num" id="s-order">0</div><div class="lbl">Na zamówienie</div></div>
+      <div class="stat-box"><div class="num" id="s-kat">0</div><div class="lbl">Kategorii</div></div>
+    </div>
+
+    <div class="baker-grid" id="baker-grid">
+      <div class="empty-state" style="grid-column:1/-1">Ładowanie danych...</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ——— CONFIG SUPABASE ———
+  // Dane Twojego projektu wygenerowane automatycznie na podstawie podanych tokenów
+  const SUPABASE_URL = "https://mYmUoKFOXcIpmZQHTggqew.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_mYmUoKFOXcIpmZQHTggqew_32JAN9Vb";
+  
+  const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  let items = [];
+  let currentUser = null;
+
+  // ——— AUTH LOGIC ———
+  // Automatyczne sprawdzanie sesji przy starcie
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (session) {
+      currentUser = session.user;
+      document.getElementById('auth-container').style.display = 'none';
+      document.getElementById('app-container').style.display = 'block';
+      fetchItems();
+    } else {
+      currentUser = null;
+      document.getElementById('auth-container').style.display = 'flex';
+      document.getElementById('app-container').style.display = 'none';
+    }
+  });
+
+  async function handleLogin() {
+    const email = document.getElementById('auth-email').value.trim();
+    const password = document.getElementById('auth-password').value;
+    const errorEl = document.getElementById('auth-error');
+    errorEl.style.display = 'none';
+
+    if (!email || !password) {
+      errorEl.textContent = "Uzupełnij login i hasło!";
+      errorEl.style.display = 'block';
+      return;
+    }
+
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) {
+      errorEl.textContent = "Błąd logowania: " + error.message;
+      errorEl.style.display = 'block';
+    }
+  }
+
+  async function handleLogout() {
+    await supabase.auth.signOut();
+  }
+
+  // ——— DATA FETCHING ———
+  async function fetchItems() {
+    const { data, error } = await supabase
+      .from('items')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (!error && data) {
+      // Mapowanie nazw z kolumn bazy (snake_case) na zmienne JS
+      items = data.map(i => ({
+        id: i.id,
+        name: i.name,
+        kat: i.kat,
+        qty: i.qty,
+        waga: i.waga,
+        sklep: i.sklep,
+        date: i.date,
+        isOrder: i.is_order,
+        customer: i.customer,
+        extra: i.extra
+      }));
+      renderPreview();
+      renderBaker();
+    }
+  }
+
+  // ——— HELPERS ———
+  function today() { return new Date().toISOString().split('T')[0]; }
+  function fmt(d) {
+    if (!d) return '—';
+    const [y, m, dd] = d.split('-');
+    return `${dd}.${m}.${y}`;
+  }
+  function sklepClass(s) {
+    return { 'Warszowice': 'warszowice', 'Połomia': 'połomia', 'Brzeźce': 'brzeźce' }[s] || '';
+  }
+
+  // ——— INIT dates ———
+  document.getElementById('f-date').value = today();
+  document.getElementById('preview-date').value = today();
+  document.getElementById('viewDate').value = today();
+  document.getElementById('today-label').textContent = fmt(today());
+
+  // ——— PAGE SWITCH ———
+  function showPage(id) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('page-' + id).classList.add('active');
+    if(event && event.target) event.target.classList.add('active');
+    if (id === 'baker') renderBaker();
+  }
+
+  function toggleOrder() {
+    document.getElementById('order-extra').style.display = document.getElementById('f-order').checked ? 'block' : 'none';
+  }
+  function toggleExtra() {
+    document.getElementById('extra-note-wrap').style.display = document.getElementById('f-extra-toggle').checked ? 'block' : 'none';
+  }
+
+  // ——— ADD ITEM TO SUPABASE ———
+  async function addItem() {
+    const name = document.getElementById('f-name').value.trim();
+    const kat = document.getElementById('f-kat').value;
+    const qty = document.getElementById('f-qty').value;
+    const waga = document.getElementById('f-waga').value;
+    const sklep = document.getElementById('f-sklep').value;
+    const date = document.getElementById('f-date').value;
+    const isOrder = document.getElementById('f-order').checked;
+    const customer = document.getElementById('f-customer').value.trim();
+    const extra = document.getElementById('f-extra').value.trim();
+
+    if (!name) { alert('Podaj nazwę wyrobu!'); return; }
+    if (!kat) { alert('Wybierz kategorię!'); return; }
+    if (!sklep) { alert('Wybierz sklep!'); return; }
+    if (!date) { alert('Wybierz datę!'); return; }
+    if (isOrder && !customer) { alert('Podaj imię i nazwisko klienta dla zamówienia!'); return; }
+
+    const { data, error } = await supabase.from('items').insert([{
+      name, kat, qty: qty || null, waga: waga || null, sklep, date,
+      is_order: isOrder, customer: customer || null, extra: extra || null,
+      user_id: currentUser.id
+    }]).select();
+
+    if (error) {
+      alert("Wystąpił błąd podczas dodawania: " + error.message);
+      return;
+    }
+
+    // Reset formularza
+    document.getElementById('f-name').value = '';
+    document.getElementById('f-kat').value = '';
+    document.getElementById('f-qty').value = '';
+    document.getElementById('f-waga').value = '';
+    document.getElementById('f-order').checked = false;
+    document.getElementById('f-customer').value = '';
+    document.getElementById('f-extra').value = '';
+    document.getElementById('f-extra-toggle').checked = false;
+    document.getElementById('order-extra').style.display = 'none';
+    document.getElementById('extra-note-wrap').style.display = 'none';
+
+    showFlash('✅ Dodano do bazy: ' + name);
+    await fetchItems();
+  }
+
+  function showFlash(msg) {
+    const el = document.createElement('div');
+    el.textContent = msg;
+    Object.assign(el.style, {
+      position:'fixed', bottom:'24px', right:'24px', background:'var(--brown)', color:'#fff',
+      padding:'12px 22px', borderRadius:'12px', fontFamily:'DM Sans,sans-serif',
+      fontSize:'0.9rem', fontWeight:'600', zIndex:'999', boxShadow:'0 4px 20px rgba(0,0,0,0.2)',
+      animation:'fadeIn 0.2s'
+    });
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 2500);
+  }
+
+  // ——— DELETE FROM SUPABASE ———
+  async function deleteItem(id) {
+    if(!confirm("Czy na pewno chcesz to usunąć z bazy danych?")) return;
+    
+    const { error } = await supabase.from('items').delete().eq('id', id);
+    if(error) {
+      alert("Błąd usuwania: " + error.message);
+      return;
+    }
+    await fetchItems();
+  }
+
+  // ——— RENDER FUNCTIONS ———
+  function renderPreview() {
+    const d = document.getElementById('preview-date').value;
+    document.getElementById('today-label').textContent = fmt(d);
+    const list = document.getElementById('preview-list');
+    const filtered = items.filter(i => i.date === d);
+    
+    if (!filtered.length) {
+      list.innerHTML = '<li class="empty-state">Brak wpisów na ten dzień.</li>';
+      return;
+    }
+    list.innerHTML = filtered.map(i => `
+      <li class="item-entry ${i.isOrder ? 'zamówienie' : ''}">
+        <div style="flex:1">
+          <div class="item-name">${i.name} <span class="badge ${sklepClass(i.sklep)}">${i.sklep}</span></div>
+          <div class="item-sub">
+            ${i.kat}${i.qty ? ' · ' + i.qty + ' szt.' : ''}${i.waga ? ' · ' + i.waga + ' kg' : ''}
+            ${i.isOrder ? ' · <strong>ZAM: ' + (i.customer || '—') + '</strong>' : ''}
+          </div>
+          ${i.extra ? `<div class="item-sub" style="font-style:italic">${i.extra}</div>` : ''}
+        </div>
+        <button class="btn btn-danger" onclick="deleteItem(${i.id})">✕</button>
+      </li>
+    `).join('');
+  }
+
+  let activeFilter = '';
+  function setFilter(btn, sklep) {
+    activeFilter = sklep;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderBaker();
+  }
+
+  function renderBaker() {
+    const d = document.getElementById('viewDate').value;
+    let filtered = items.filter(i => i.date === d);
+    if (activeFilter) filtered = filtered.filter(i => i.sklep === activeFilter);
+
+    document.getElementById('s-total').textContent = filtered.length;
+    document.getElementById('s-order').textContent = filtered.filter(i => i.isOrder).length;
+    document.getElementById('s-kat').textContent = new Set(filtered.map(i => i.kat)).size;
+
+    const grid = document.getElementById('baker-grid');
+    if (!filtered.length) {
+      grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1">Brak wpisów na wybrany dzień' + (activeFilter ? ' dla sklepu ' + activeFilter : '') + '.</div>';
+      return;
+    }
+
+    grid.innerHTML = filtered.map(i => `
+      <div class="baker-card">
+        ${i.isOrder ? '<div class="order-flag">📦 ZAMÓWIENIE</div>' : ''}
+        <div class="kat">${i.kat}</div>
+        <div class="name">${i.name}</div>
+        <div class="qty">
+          ${i.qty ? '🔢 ' + i.qty + ' szt.' : ''}
+          ${i.qty && i.waga ? ' &nbsp;·&nbsp; ' : ''}
+          ${i.waga ? '⚖️ ' + i.waga + ' kg' : ''}
+          ${!i.qty && !i.waga ? '<span style="color:#bbb">Brak ilości/wagi</span>' : ''}
+        </div>
+        <span class="sklep-tag badge ${sklepClass(i.sklep)}">${i.sklep}</span>
+        ${i.isOrder && i.customer ? `<div class="customer-name">👤 ${i.customer}</div>` : ''}
+        ${i.extra ? `<div class="extra-note">📝 ${i.extra}</div>` : ''}
+        <button class="btn btn-danger del-btn" onclick="deleteItem(${i.id})">🗑 Usuń</button>
+      </div>
+    `).join('');
+  }
+  import { createClient } from '@supabase/supabase-js';
+
+
+</script>
+</body>
+</html>
